@@ -44,6 +44,7 @@ function startApp() {
     exam: null,
     licence: "1",
     includeVideo: false,
+    showAllAnswers: false,
   };
   let data = defaults;
   try {
@@ -181,11 +182,12 @@ function startApp() {
     const review = mode === "review";
     const examView = !study;
     const s = examView ? currentExam() : studySession();
-    const showAnswer = Boolean(result) || review;
+    const showAllAnswers = study && screen === "practice" && data.showAllAnswers;
+    const showAnswer = showAllAnswers || Boolean(result) || review;
     const selectedCount = chosen.length;
     const options = q.choices.map((option, i) => {
-      const selected = chosen.includes(i + 1);
       const correct = showAnswer && q.answer.includes(i + 1);
+      const selected = showAllAnswers ? correct : chosen.includes(i + 1);
       const wrong = showAnswer && selected && !correct;
       const state = correct ? "correct" : wrong ? "incorrect" : selected ? "selected" : "";
       const label = correct ? "정답" : wrong ? "오답" : "";
@@ -205,10 +207,10 @@ function startApp() {
       ${q.image ? illustration(q.image, "문제 자료") : ""}
       ${q.captions?.length ? `<ul class="captions">${q.captions.map(caption => `<li>${escape(caption)}</li>`).join("")}</ul>` : ""}
       ${q.kind === "video" ? videoLink(q) : ""}
-      <p class="selection-caption" id="selection-caption">${q.answer.length}개 선택 · 현재 ${selectedCount}개</p>
+      <p class="selection-caption" id="selection-caption">${showAllAnswers ? "공식 정답 표시 중" : `${q.answer.length}개 선택 · 현재 ${selectedCount}개`}</p>
       <div class="choices" role="group" aria-labelledby="selection-caption">${options}</div>
-      ${showAnswer ? `<section class="answer-panel" aria-label="채점 결과">
-        <h3>${outcome} · 공식 정답 ${q.answer.join(", ")}번</h3>
+      ${showAnswer ? `<section class="answer-panel" aria-label="${showAllAnswers ? "공식 정답 및 해설" : "채점 결과"}">
+        <h3>${showAllAnswers ? "" : `${outcome} · `}공식 정답 ${q.answer.join(", ")}번</h3>
         ${q.explanation ? `<p>${escape(q.explanation)}</p>` : ""}
         ${q.explanationImage ? illustration(q.explanationImage, "해설 자료") : ""}
       </section>` : ""}
@@ -218,7 +220,7 @@ function startApp() {
         <span class="spacer"></span>
         ${study && !showAnswer ? `<button class="button primary" data-action="check" ${selectedCount !== q.answer.length ? "disabled" : ""}>정답 확인</button>
           <button class="button" data-action="reveal">해설 보기</button>` : ""}
-        ${study && showAnswer ? `<button class="button" data-action="retry">이 문제 다시 풀기</button>` : ""}
+        ${study && showAnswer && !showAllAnswers ? `<button class="button" data-action="retry">이 문제 다시 풀기</button>` : ""}
         ${examView && !review ? `<button class="button primary" data-action="submit">시험 제출</button>` : ""}
       </div>
     </article>`;
@@ -240,6 +242,8 @@ function startApp() {
       </select></label>
       <form id="jump" class="actions"><label class="field">문제 번호<input name="questionNumber" type="number" min="1" max="${bank.length}" required inputmode="numeric" placeholder="1–${bank.length}"></label>
         <button class="button" style="align-self: end">이동</button></form>
+      <button class="button ${data.showAllAnswers ? "primary" : ""}" type="button"
+        data-action="toggle-answers" aria-pressed="${data.showAllAnswers}">전체 정답 표시</button>
     </div>` : "";
     const response = q && s.responses[q.id];
     return `${intro(titles[screen], descriptions[screen])}${filters}
@@ -392,6 +396,12 @@ function startApp() {
       image.src = control.dataset.image;
       image.alt = control.querySelector("img").alt;
       imageDialog.showModal();
+      return;
+    }
+    if (action === "toggle-answers") {
+      data.showAllAnswers = !data.showAllAnswers;
+      save();
+      rerenderControl(action);
       return;
     }
     if (action === "start-exam") {
